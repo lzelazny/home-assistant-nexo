@@ -49,6 +49,23 @@ class NexoWeather:
     light_angle: float | None = None
     light_quadrants: dict[str, float] = field(default_factory=dict)
 
+    @classmethod
+    def from_snapshot(cls, snapshot: dict | list) -> NexoWeather:
+        """Normalize initial weather from mobile or the first TouchPanel station."""
+        weather = cls()
+        if isinstance(snapshot, list):
+            # The integration exposes one station per bridge, as for live updates.
+            station = next((item for item in snapshot if isinstance(item, dict)), {})
+            weather.update_from_bridge({"devices/0": station})
+            return weather
+        entries = [item for item in snapshot.values() if isinstance(item, dict)]
+        # Mobile caches one entry per weather resource; each may carry a copy
+        # of devices/0. Apply the newest aggregate last.
+        entries.sort(key=lambda item: _number(item.get("sync_ts")) or 0)
+        for entry in entries:
+            weather.update_from_bridge(entry)
+        return weather
+
     def update_from_bridge(self, data: dict) -> None:
         """Read the data field of a set_weather message; ignore malformed values."""
         if not isinstance(data, dict):

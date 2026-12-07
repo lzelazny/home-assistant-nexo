@@ -109,6 +109,52 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.bridge.unregister_weather_listener(weather)
         self.assertFalse(self.bridge._command_listeners or self.bridge._weather_listeners)
 
+    async def test_initial_weather_is_loaded_before_live_updates(self):
+        listener = Mock()
+        self.bridge.register_weather_listener(listener)
+        self.bridge.on_message(None, json.dumps({
+            "op": "initial_data", "resources": {}, "weather_station": {
+                "123": {"sync_ts": 10, "devices/0": {
+                    "air": {"temperature": 21.5, "wind": 3.7},
+                    "pictogram": "CLOUD_SNOW_WIND",
+                    "light": {"north": 10, "south": 20},
+                }},
+            },
+        }))
+        weather = self.bridge.get_weather_resources()[0]
+        self.assertEqual(weather.temperature_c, 21.5)
+        self.assertEqual(weather.wind_ms, 3.7)
+        self.assertEqual(weather.pictogram, "CLOUD_SNOW_WIND")
+        self.assertEqual(weather.light_quadrants, {"N": 10.0, "S": 20.0})
+        await asyncio.sleep(0)
+        listener.assert_called_once()
+        self.assertTrue(self.bridge.initialized)
+
+    async def test_reconnect_weather_replaces_old_readings_and_live_updates_continue(self):
+        self.bridge.on_message_initial_data({"resources": {}, "weather_station": {
+            "123": {"devices/0": {"air": {"temperature": 10, "wind": 5}}}}})
+        listener = Mock()
+        self.bridge.register_weather_listener(listener)
+        self.bridge.on_message_initial_data({"resources": {}, "weather_station": {
+            "123": {"devices/0": {"air": {"temperature": 20}}}}})
+        weather = self.bridge.get_weather_resources()[0]
+        self.assertEqual(weather.temperature_c, 20)
+        self.assertIsNone(weather.wind_ms)
+        self.bridge.on_message_set_weather({"data": {"devices/0": {"air": {"wind": 2}}}})
+        self.assertEqual(weather.temperature_c, 20)
+        self.assertEqual(weather.wind_ms, 2)
+        await asyncio.sleep(0)
+        self.assertEqual(listener.call_count, 2)
+
+    async def test_empty_snapshot_clears_weather_but_missing_or_invalid_is_ignored(self):
+        self.bridge.on_message_initial_data({"resources": {}, "weather_station": [
+            {"air": {"temperature": 12}}]})
+        for payload in ({}, {"weather_station": None}, {"weather_station": "bad"}):
+            self.bridge.on_message_initial_data({"resources": {}, **payload})
+            self.assertEqual(self.bridge.get_weather_resources()[0].temperature_c, 12)
+        self.bridge.on_message_initial_data({"resources": {}, "weather_station": {}})
+        self.assertIsNone(self.bridge.get_weather_resources()[0].temperature_c)
+
     async def test_sync_and_async_resource_callbacks_complete_without_errors(self):
         resource = BRIDGE.NexoResource(None, id=1, name="sensor", state={})
         calls = []

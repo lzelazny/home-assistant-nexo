@@ -63,6 +63,23 @@ NexoWeather, HANexoWeather = _load_weather()
 
 
 class WeatherModelTests(unittest.TestCase):
+    def test_mobile_snapshot_applies_newest_aggregate_last(self):
+        weather = NexoWeather.from_snapshot({
+            "new": {"sync_ts": 20, "devices/0": {"air": {"temperature": 20}}},
+            "old": {"sync_ts": 10, "devices/0": {"air": {"temperature": 10}}},
+            "bad": None,
+        })
+        self.assertEqual(weather.temperature_c, 20)
+
+    def test_touchpanel_snapshot_and_empty_collections(self):
+        weather = NexoWeather.from_snapshot([None, {
+            "id": 0, "air": {"temperature": 12, "wind": 0}, "pictogram": "SUN"}])
+        self.assertEqual(weather.temperature_c, 12)
+        self.assertEqual(weather.wind_ms, 0)
+        self.assertEqual(weather.pictogram, "SUN")
+        for snapshot in ({}, [], {"bad": None}, [None]):
+            self.assertIsNone(NexoWeather.from_snapshot(snapshot).temperature_c)
+
     def test_partial_messages_keep_existing_observations(self):
         weather = NexoWeather()
         weather.update_from_bridge({"devices/0": {

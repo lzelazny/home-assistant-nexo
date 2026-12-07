@@ -259,6 +259,10 @@ class NexoBridge:
         self.latest_initial_data = (
             datetime.now(timezone.utc).isoformat(), deepcopy(json_message)
         )
+        snapshot = json_message.get("weather_station")
+        if isinstance(snapshot, (dict, list)):
+            self._weather = NexoWeather.from_snapshot(snapshot)
+            self._notify_weather_listeners()
         if not self.raw_data_model and json_message:
             self.raw_data_model = json_message
             self.update_resources()
@@ -329,6 +333,10 @@ class NexoBridge:
         if not isinstance(data, dict):
             return
         self._weather.update_from_bridge(data)
+        self._notify_weather_listeners()
+
+    def _notify_weather_listeners(self) -> None:
+        """Notify entities after both initial snapshots and live updates."""
         for callback in tuple(self._weather_listeners):
             self._loop.call_soon_threadsafe(callback)
 
