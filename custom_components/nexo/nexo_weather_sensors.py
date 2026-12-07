@@ -1,8 +1,5 @@
 """Individual measurements from the shared Nexo weather station."""
 
-# Keep the module filename requested for this integration.
-# pylint: disable=invalid-name
-
 from __future__ import annotations
 
 from collections.abc import Callable

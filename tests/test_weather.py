@@ -74,7 +74,7 @@ def _load_weather():
     with patch.dict(sys.modules, modules):
         model = _load("_nexo_weather_tests.nexo_weather", COMPONENT / "nexo_weather.py")
         entity = _load("_nexo_weather_tests.weather", COMPONENT / "weather.py")
-        sensors = _load("_nexo_weather_tests.wetherSensors", COMPONENT / "wetherSensors.py")
+        sensors = _load("_nexo_weather_tests.nexo_weather_sensors", COMPONENT / "nexo_weather_sensors.py")
     return model.NexoWeather, entity.HANexoWeather, sensors
 
 

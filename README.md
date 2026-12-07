@@ -116,7 +116,7 @@ This sends `{"type":"resource","id":10226944,"cmd":{"blind_op":64,"blind_level":
 
 ## Individual weather sensors
 
-In addition to the weather entity, `wetherSensors.py` exposes seven sensors using the same connection and weather model:
+In addition to the weather entity, `nexo_weather_sensors.py` exposes seven sensors using the same connection and weather model:
 
 | Measurement | Source | Unit |
 |---|---|---|

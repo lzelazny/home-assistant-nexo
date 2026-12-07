@@ -16,7 +16,7 @@ from .nexo import HANexo
 from .nexo_analog_sensor import NexoAnalogSensor
 from .nexo_temperature import NexoTemperature
 from .nexoBridge import NexoBridge
-from .wetherSensors import HANexoWeatherSensor, WEATHER_SENSORS
+from .nexo_weather_sensors import HANexoWeatherSensor, WEATHER_SENSORS
 
 _LOGGER: Final = logging.getLogger(__name__)
 

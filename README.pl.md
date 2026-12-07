@@ -90,7 +90,7 @@ Dla zasobu 10226944 wysyłane jest `{"type":"resource","id":10226944,"cmd":{"bli
 
 ## Osobne sensory pogodowe
 
-Oprócz encji pogody plik `wetherSensors.py` udostępnia siedem sensorów korzystających z tego samego połączenia i modelu danych:
+Oprócz encji pogody plik `nexo_weather_sensors.py` udostępnia siedem sensorów korzystających z tego samego połączenia i modelu danych:
 
 | Pomiar | Źródło | Jednostka |
 |---|---|---|
