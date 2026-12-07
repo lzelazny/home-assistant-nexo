@@ -45,9 +45,6 @@ class NexoWeather:
     conditions: dict[str, Any] = field(default_factory=dict)
     temperature_c: float | None = None
     wind_ms: float | None = None
-    wind_rose: dict[str, float] = field(default_factory=dict)
-    wind_dir_deg: float | None = None
-    wind_dir_cardinal: str | None = None
     light_intensity: float | None = None
     light_angle: float | None = None
     light_quadrants: dict[str, float] = field(default_factory=dict)
@@ -72,6 +69,11 @@ class NexoWeather:
         if wind is not None and wind >= 0:
             self.wind_ms = wind
 
+        # Firmware mode 4 reports directional sunlight, not wind direction.
+        if data.get("mode") in (None, 4):
+            value = _mapping(_mapping(data.get("state")).get("value"))
+            self.light_quadrants.update(_quadrants(value))
+
         light = _mapping(device.get("light"))
         intensity = _number(light.get("intensity"))
         if intensity is not None:
@@ -79,19 +81,4 @@ class NexoWeather:
         angle = _number(light.get("angle"))
         if angle is not None:
             self.light_angle = angle
-        if quadrants := _quadrants(light):
-            self.light_quadrants = quadrants
-
-        rose = _mapping(data.get("state")).get("value")
-        if isinstance(rose, dict):
-            self.wind_rose = _quadrants(rose)
-            east = self.wind_rose.get("E", 0.0) - self.wind_rose.get("W", 0.0)
-            north = self.wind_rose.get("N", 0.0) - self.wind_rose.get("S", 0.0)
-            self.wind_dir_deg = None
-            self.wind_dir_cardinal = None
-            if east or north:
-                self.wind_dir_deg = math.degrees(math.atan2(east, north)) % 360
-                directions = ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
-                              "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
-                index = int(self.wind_dir_deg / 22.5 + 0.5) % len(directions)
-                self.wind_dir_cardinal = directions[index]
+        self.light_quadrants.update(_quadrants(light))

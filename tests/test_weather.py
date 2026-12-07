@@ -1,6 +1,7 @@
 """Weather parsing and entity lifecycle checks without a running HA instance."""
 
 import importlib.util
+from itertools import product
 from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
@@ -73,9 +74,7 @@ class WeatherModelTests(unittest.TestCase):
         self.assertEqual(weather.temperature_c, 21.5)
         self.assertEqual(weather.wind_ms, 3.0)
         self.assertEqual(weather.pictogram, "CLOUD_SUN")
-        self.assertEqual(weather.light_quadrants, {"N": 3.0, "S": 7.0})
-        self.assertEqual(weather.wind_dir_deg, 45.0)
-        self.assertEqual(weather.wind_dir_cardinal, "NE")
+        self.assertEqual(weather.light_quadrants, {"N": 4.0, "S": 7.0, "E": 4.0})
 
     def test_malformed_values_do_not_break_or_replace_valid_measurements(self):
         weather = NexoWeather(temperature_c=21.0, wind_ms=3.0)
@@ -92,17 +91,18 @@ class WeatherModelTests(unittest.TestCase):
         self.assertEqual(weather.wind_ms, 3.0)
         self.assertIsNone(weather.pictogram)
         self.assertIsNone(weather.light_angle)
-        self.assertEqual(weather.wind_rose, {})
+        self.assertEqual(weather.light_quadrants, {})
         weather.update_from_bridge({"devices/0": {"air": {"temperature": 10**400}}})
         self.assertEqual(weather.temperature_c, 21.0)
 
-    def test_calm_wind_clears_previous_direction(self):
+    def test_directional_light_patches_preserve_other_quadrants(self):
         weather = NexoWeather()
-        weather.update_from_bridge({"state": {"value": {"E": 1}}})
-        self.assertEqual(weather.wind_dir_deg, 90.0)
-        weather.update_from_bridge({"state": {"value": {"N": 0, "E": 0}}})
-        self.assertIsNone(weather.wind_dir_deg)
-        self.assertIsNone(weather.wind_dir_cardinal)
+        weather.update_from_bridge({"mode": 4, "state": {"value": {"E": 10, "N": 5}}})
+        weather.update_from_bridge({"mode": 4, "state": {"value": {"E": 0}}})
+        self.assertEqual(weather.light_quadrants, {"E": 0.0, "N": 5.0})
+        weather.update_from_bridge({"mode": 3, "state": {"value": {"E": 99}}})
+        self.assertEqual(weather.light_quadrants["E"], 0.0)
+
 
 
 class WeatherEntityTests(unittest.IsolatedAsyncioTestCase):
@@ -145,6 +145,73 @@ class WeatherEntityTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(entity.condition)
         bridge.weather.conditions = {"rain": 1}
         self.assertEqual(entity.condition, "rainy")
+
+    async def test_light_does_not_create_wind_direction(self):
+        bridge = self.make_bridge()
+        entity = HANexoWeather(bridge, "entry-1")
+        bridge.weather.update_from_bridge({
+            "mode": 4, "state": {"value": {"N": 0, "E": 100, "S": 100, "W": 0}},
+        })
+        self.assertIsNone(entity.wind_bearing)
+        self.assertNotIn("wind_rose", entity.extra_state_attributes)
+        self.assertNotIn("wind_bearing_text", entity.extra_state_attributes)
+        self.assertEqual(entity.extra_state_attributes["light_quadrants"],
+                         {"N": 0.0, "E": 100.0, "S": 100.0, "W": 0.0})
+        self.assertTrue(entity.available)
+
+    async def test_all_firmware_pictogram_combinations(self):
+        bridge = self.make_bridge()
+        entity = HANexoWeather(bridge, "entry-1")
+        for sun, twilight, rain, frost, wind in product((False, True), repeat=5):
+            base = "SUN" if sun else "MOON" if twilight else "CLOUD"
+            precipitation = ("_SNOW" if frost else "_RAIN") if rain else (
+                "_COLD" if frost else "")
+            pictogram = base + precipitation + ("_WIND" if wind else "")
+            bridge.weather.update_from_bridge({"devices/0": {
+                "pictogram": pictogram,
+                "conditions": {"sun": sun, "twilight": twilight, "rain": rain,
+                               "frost": frost, "wind": wind},
+            }})
+            expected = ("snowy" if frost else "rainy") if rain else (
+                ("windy-variant" if base == "CLOUD" else "windy") if wind else
+                {"SUN": "sunny", "MOON": "clear-night", "CLOUD": "cloudy"}[base])
+            with self.subTest(pictogram=pictogram):
+                self.assertEqual(entity.condition, expected)
+
+    async def test_missing_pictogram_uses_flags_with_snow_before_rain_and_wind(self):
+        bridge = self.make_bridge()
+        entity = HANexoWeather(bridge, "entry-1")
+        for pictogram in (None, "UNKNOWN", "NOT_SUNNY"):
+            bridge.weather.pictogram = pictogram
+            bridge.weather.conditions = {"rain": True, "frost": True, "wind": True}
+            self.assertEqual(entity.condition, "snowy")
+            bridge.weather.conditions = {"rain": True, "frost": False, "wind": True}
+            self.assertEqual(entity.condition, "rainy")
+            bridge.weather.conditions = {"frost": True}
+            self.assertIsNone(entity.condition)
+        bridge.weather.pictogram = "MOON_COLD"
+        self.assertEqual(entity.condition, "clear-night")
+
+    async def test_legacy_symbols_remain_supported(self):
+        bridge = self.make_bridge()
+        entity = HANexoWeather(bridge, "entry-1")
+        for pictogram, expected in {
+            "CLOUD_SUN": "partlycloudy", "CLOUD_MOON": "partlycloudy",
+            "CLOUD_SHOWERS": "rainy", "CLOUD_THUNDER": "lightning",
+            "CLOUD_THUNDER_RAIN": "lightning-rainy", "FOG": "fog",
+        }.items():
+            bridge.weather.pictogram = pictogram
+            self.assertEqual(entity.condition, expected)
+
+    async def test_native_units_and_wind_are_not_scaled_twice(self):
+        bridge = self.make_bridge()
+        entity = HANexoWeather(bridge, "entry-1")
+        bridge.weather.update_from_bridge({"devices/0": {
+            "air": {"temperature": 21.5, "wind": 3.7}}})
+        self.assertEqual(entity.native_wind_speed, 3.7)
+        self.assertEqual(entity._attr_native_wind_speed_unit, "m/s")
+        self.assertEqual(entity.native_temperature, 21.5)
+        self.assertEqual(entity._attr_native_temperature_unit, "°C")
 
     async def test_weather_ids_are_stable_and_different_between_entries(self):
         bridge = self.make_bridge()

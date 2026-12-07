@@ -1,3 +1,10 @@
+## [Unreleased]
+
+### Fixed
+- Stop reporting directional sunlight channels as wind bearing or a wind rose; preserve them as `light_quadrants` instead. Automations using the previous wind direction attributes must be updated because those values were not wind measurements.
+- Recognize compound weather symbols, including snow/rain/wind and cold/night variants, with precipitation taking priority over wind. When pictograms are unavailable, rain with frost is interpreted as snow, matching the card firmware.
+- Confirm wind speed in m/s against Nexwell weather card documentation; keep the already scaled WebSocket value unchanged.
+
 ## [1.6.2] - 2026-12-07
 
 ### Added
