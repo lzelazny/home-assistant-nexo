@@ -50,6 +50,9 @@ class HANexoBlind(HANexo, CoverEntity):
             | CoverEntityFeature.SET_POSITION
         )
 
+        if self._nexo_blind.supports_tilt:
+            self._attr_supported_features |= CoverEntityFeature.SET_TILT_POSITION
+
     async def async_added_to_hass(self) -> None:
         """Register for state changes and clear a stale movement state."""
         self._nexo_blind.register_callback(self._handle_update)
@@ -129,3 +132,12 @@ class HANexoBlind(HANexo, CoverEntity):
     async def async_set_cover_position(self, **kwargs):
         """Move the cover to a specific position."""
         await self._nexo_blind.async_set_level(kwargs["position"])
+
+    @property
+    def current_cover_tilt_position(self) -> int | None:
+        """Return the reported slat position, independently of height."""
+        return self._nexo_blind.tilt_percentage
+
+    async def async_set_cover_tilt_position(self, **kwargs) -> None:
+        """Move the slats without changing the cover height."""
+        await self._nexo_blind.async_set_tilt(kwargs["tilt_position"])

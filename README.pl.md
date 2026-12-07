@@ -73,3 +73,17 @@ Aby zainstalować integrację:
 ## Licencja
 
 Projekt jest objęty licencją [Apache 2.0 License](https://github.com/lzelazny/home-assistant-nexo/blob/main/LICENSE).
+
+## Lamele rolet (1.6.2)
+
+Rolety z `time_pulse > 0` otrzymują sterowanie lamelami w istniejącej encji cover. Identyfikatory i dotychczasowe sterowanie wysokością pozostają bez zmian. `blind_slope` to bezpośrednio procent 0–100; brak wartości lub 255 oznacza nieznane położenie. Po wysłaniu polecenia integracja czeka na stan z karty. Zwykłe rolety bez dodatniego czasu impulsu nie otrzymują sterowania lamelami.
+
+```yaml
+action: cover.set_cover_tilt_position
+target:
+  entity_id: cover.twoja_roleta
+data:
+  tilt_position: 50
+```
+
+Dla zasobu 10226944 wysyłane jest `{"type":"resource","id":10226944,"cmd":{"blind_op":64,"blind_level":255,"blind_slope":50}}`. Wysokość pozostaje bez zmian. Lamele ustawiaj po zatrzymaniu ruchu wysokości, tak jak w TouchPanel. Procent jest przekazywany bez odwracania; fizyczna orientacja na krańcach zależy od instalacji i nie została sprawdzona na sprzęcie.
