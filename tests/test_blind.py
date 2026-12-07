@@ -3,11 +3,12 @@
 import asyncio
 from enum import IntFlag
 import importlib
+import json
 from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 
 def _load_cover():
@@ -28,7 +29,7 @@ def _load_cover():
     cover.CoverEntity = object
     cover.CoverDeviceClass = SimpleNamespace(BLIND="blind")
     cover.CoverEntityFeature = IntFlag(
-        "CoverEntityFeature", {"OPEN": 1, "CLOSE": 2, "SET_POSITION": 4, "STOP": 8}
+        "CoverEntityFeature", {"OPEN": 1, "CLOSE": 2, "SET_POSITION": 4, "STOP": 8, "SET_TILT_POSITION": 128}
     )
     stubs["homeassistant.config_entries"].ConfigEntry = SimpleNamespace
     stubs["homeassistant.core"].HomeAssistant = SimpleNamespace
@@ -136,6 +137,83 @@ class BlindPositionTests(unittest.TestCase):
         }
         self.assertFalse(entity.assumed_state)
         self.assertTrue(entity.is_closed)
+
+
+class BlindTiltTests(unittest.IsolatedAsyncioTestCase):
+    def make_entity(self, time_pulse=20, slope=255):
+        blind = BLIND.NexoBlind(
+            None, id=10226944, name="Rol.1 sypialn. L", time_pulse=time_pulse,
+            time_up=12, time_down=12,
+            state={"blind_op": 0, "blind_level": 0,
+                   "blind_target": 255, "blind_slope": slope},
+        )
+        blind._async_send = AsyncMock()
+        return COVER.HANexoBlind(blind), blind
+
+    def test_tilt_added_without_changing_identity_or_height_features(self):
+        entity, _ = self.make_entity()
+        self.assertEqual(entity.unique_id, "10226944")
+        self.assertEqual(entity.name, "Rol.1 sypialn. L")
+        self.assertEqual(int(entity._attr_supported_features), 15 | 128)
+        self.assertIsNone(entity.current_cover_tilt_position)
+        self.assertEqual(entity.current_cover_position, 100)
+        self.assertTrue(entity.assumed_state)
+
+    def test_ordinary_blinds_keep_original_features(self):
+        for pulse in (None, 0, -1, "20", False):
+            with self.subTest(pulse=pulse):
+                entity, _ = self.make_entity(time_pulse=pulse, slope=50)
+                self.assertEqual(int(entity._attr_supported_features), 15)
+                self.assertIsNone(entity.current_cover_tilt_position)
+
+    def test_state_uses_latest_slope_without_inverting_it(self):
+        entity, blind = self.make_entity()
+        for slope in (0, 25, 50, 100):
+            blind.state = {**blind.state, "blind_slope": slope}
+            self.assertEqual(entity.current_cover_tilt_position, slope)
+        for slope in (255, -1, 101, None, "50", True, 50.5):
+            blind.state = {**blind.state, "blind_slope": slope}
+            self.assertIsNone(entity.current_cover_tilt_position)
+        del blind.state["blind_slope"]
+        self.assertIsNone(entity.current_cover_tilt_position)
+
+    async def test_tilt_command_preserves_height_and_waits_for_feedback(self):
+        entity, blind = self.make_entity(slope=20)
+        original_state = dict(blind.state)
+        for slope in (0, 50, 100):
+            await entity.async_set_cover_tilt_position(tilt_position=slope)
+            message = json.loads(blind._async_send.call_args.args[0])
+            self.assertEqual(message, {
+                "type": "resource", "id": 10226944,
+                "cmd": {"blind_op": 64, "blind_level": 255, "blind_slope": slope},
+            })
+            self.assertEqual(blind.state, original_state)
+            self.assertEqual(entity.current_cover_tilt_position, 20)
+
+    async def test_invalid_or_unsupported_tilt_never_sends(self):
+        entity, blind = self.make_entity()
+        for slope in (-1, 101, 255, None, "50", True, 50.5):
+            with self.assertRaises(ValueError):
+                await entity.async_set_cover_tilt_position(tilt_position=slope)
+        blind._async_send.assert_not_awaited()
+        entity, blind = self.make_entity(time_pulse=0)
+        with self.assertRaises(ValueError):
+            await entity.async_set_cover_tilt_position(tilt_position=50)
+        blind._async_send.assert_not_awaited()
+
+    async def test_existing_height_and_movement_commands_are_unchanged(self):
+        for pulse in (None, 0, 20):
+            entity, blind = self.make_entity(time_pulse=pulse, slope=35)
+            await entity.async_set_cover_position(position=25)
+            self.assertEqual(json.loads(blind._async_send.call_args.args[0])["cmd"],
+                             {"blind_op": 64, "blind_level": 75, "blind_slope": 255})
+            for method, operation in ((entity.async_open_cover, 2),
+                                      (entity.async_close_cover, 1),
+                                      (entity.async_stop_cover, 0)):
+                await method()
+                self.assertEqual(json.loads(blind._async_send.call_args.args[0])["cmd"],
+                                 {"blind_op": operation})
+            self.assertEqual(blind.state["blind_slope"], 35)
 
 
 if __name__ == "__main__":

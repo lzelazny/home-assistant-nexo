@@ -1,4 +1,11 @@
-## [Unreleased]
+## [1.6.2] - 2026-12-07
+
+### Added
+- Slat tilt positioning on existing blind entities when `time_pulse > 0`, matching TouchPanel capability detection.
+- Read `blind_slope` as 0–100 percent; missing, invalid and 255 values remain unknown. Tilt commands leave height unchanged, and height commands leave tilt unchanged.
+- Regression coverage for tilt commands, reported state, unchanged entity IDs, ordinary blinds and existing height controls.
+
+## [1.6.1]
 
 ### Fixed
 - Avoid gate state update errors when the Nexo module reports a value other than the open or closed endpoint.

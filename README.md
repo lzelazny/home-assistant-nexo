@@ -99,3 +99,17 @@ To install the integration:
 
 This project is licensed under the [Apache 2.0 License](https://github.com/lzelazny/home-assistant-nexo/blob/main/LICENSE).
 
+
+## Blind slats (1.6.2)
+
+Blinds with `time_pulse > 0` gain tilt positioning on their existing cover entity. Resource IDs and existing height controls are unchanged. `blind_slope` reports the slat percentage directly (0–100); 255 or a missing value means unknown. A command does not optimistically change the reported position: the integration waits for a resource update. Ordinary blinds without a positive pulse time do not gain tilt controls.
+
+```yaml
+action: cover.set_cover_tilt_position
+target:
+  entity_id: cover.your_blind
+data:
+  tilt_position: 50
+```
+
+This sends `{"type":"resource","id":10226944,"cmd":{"blind_op":64,"blind_level":255,"blind_slope":50}}` for resource 10226944. Height is preserved. Use tilt positioning after height movement has stopped, as in TouchPanel. Percentages follow Nexo directly; the physical orientation at the endpoints depends on the installation and has not been verified on hardware.

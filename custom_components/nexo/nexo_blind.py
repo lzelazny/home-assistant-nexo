@@ -22,9 +22,10 @@ class NexoBlind(NexoResource):
     """Nexo blind resource."""
 
     # time_up/time_down are the module's configured run times; it stops on its own after them.
-    def __init__(self, *args, time_up=None, time_down=None, **kwargs) -> None:
+    def __init__(self, *args, time_up=None, time_down=None, time_pulse=None, **kwargs) -> None:
         """Initialize the Nexo blind."""
         super().__init__(*args, **kwargs)
+        self._time_pulse = time_pulse
         self._time_up = time_up
         self._time_down = time_down
         self._position_seen = False
@@ -57,6 +58,43 @@ class NexoBlind(NexoResource):
         """Set the blind level."""
         await self._async_send_cmd(
             self._get_cmd_position(BlindOperation.SET_LEVEL.value, level)
+        )
+
+    @property
+    def supports_tilt(self) -> bool:
+        """Follow TouchPanel: a positive pulse time enables slat control."""
+        return (
+            isinstance(self._time_pulse, (int, float))
+            and not isinstance(self._time_pulse, bool)
+            and self._time_pulse > 0
+        )
+
+    @property
+    def tilt_percentage(self) -> int | None:
+        """Return reported slope; missing or sentinel values are unknown."""
+        slope = self.state.get("blind_slope")
+        if (
+            self.supports_tilt
+            and isinstance(slope, int)
+            and not isinstance(slope, bool)
+            and 0 <= slope <= 100
+        ):
+            return slope
+        return None
+
+    async def async_set_tilt(self, position: int) -> None:
+        """Set slat percentage without changing the blind height."""
+        if not self.supports_tilt:
+            raise ValueError("This blind does not support slat control")
+        if (
+            not isinstance(position, int)
+            or isinstance(position, bool)
+            or not 0 <= position <= 100
+        ):
+            raise ValueError("Tilt position must be an integer from 0 to 100")
+        await self._async_send_cmd(
+            f'"blind_op":{BlindOperation.SET_LEVEL.value},'
+            f'"blind_level":{NO_POSITION},"blind_slope":{position}'
         )
 
     def _get_cmd(self, operation) -> str:
