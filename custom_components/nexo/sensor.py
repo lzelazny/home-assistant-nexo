@@ -16,6 +16,7 @@ from .nexo import HANexo
 from .nexo_analog_sensor import NexoAnalogSensor
 from .nexo_temperature import NexoTemperature
 from .nexoBridge import NexoBridge
+from .wetherSensors import HANexoWeatherSensor, WEATHER_SENSORS
 
 _LOGGER: Final = logging.getLogger(__name__)
 
@@ -33,6 +34,11 @@ async def async_setup_entry(
     async_add_entities(
         HANexoTemperatureSensor(temp)
         for temp in nexo.get_resources_by_type(NexoTemperature)
+    )
+
+    async_add_entities(
+        HANexoWeatherSensor(nexo, entry.entry_id, description)
+        for description in WEATHER_SENSORS
     )
 
 

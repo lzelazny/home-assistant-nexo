@@ -95,11 +95,12 @@ class HANexoWeather(WeatherEntity):
     @property
     def available(self) -> bool:
         weather = self._weather
-        return any((
+        return self._bridge.weather_available and any((
             weather.temperature_c is not None,
             weather.wind_ms is not None,
             weather.pictogram is not None,
             bool(weather.conditions),
+            weather.light_low is not None,
             weather.light_intensity is not None,
             bool(weather.light_quadrants),
         ))
@@ -125,6 +126,7 @@ class HANexoWeather(WeatherEntity):
     def extra_state_attributes(self) -> dict:
         weather = self._weather
         values = {
+            "light_low_lx": weather.light_low,
             "light_intensity": weather.light_intensity,
             "light_angle_deg": weather.light_angle,
             "light_quadrants": dict(weather.light_quadrants) or None,

@@ -1,6 +1,11 @@
 ## [Unreleased]
 
+### Added
+- Seven push-updated weather sensors: temperature (°C), wind speed (m/s), general illuminance (lx from `light.low`), and north/east/south/west illuminance (klx). New unique IDs use `{entry_id}_nexoweather_{measurement}`; existing entity IDs remain unchanged.
+- Weather sensors use the measurement state class. Directional sensors retain klx as generic numeric sensors because HA's illuminance class only accepts lx.
+
 ### Fixed
+- Mark weather and its sensors unavailable on connection loss and wait for fresh weather after reconnect; do not expose previous-session readings as current.
 - Initialize weather from `initial_data.weather_station` and refresh it on reconnect, including empty snapshots, instead of waiting for a live weather change. Normalize mobile dictionaries and TouchPanel station lists for the existing single weather entity.
 - Stop reporting directional sunlight channels as wind bearing or a wind rose; preserve them as `light_quadrants` instead. Automations using the previous wind direction attributes must be updated because those values were not wind measurements.
 - Recognize compound weather symbols, including snow/rain/wind and cold/night variants, with precipitation taking priority over wind. When pictograms are unavailable, rain with frost is interpreted as snow, matching the card firmware.

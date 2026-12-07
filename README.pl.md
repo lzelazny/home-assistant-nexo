@@ -87,3 +87,20 @@ data:
 ```
 
 Dla zasobu 10226944 wysyłane jest `{"type":"resource","id":10226944,"cmd":{"blind_op":64,"blind_level":255,"blind_slope":50}}`. Wysokość pozostaje bez zmian. Lamele ustawiaj po zatrzymaniu ruchu wysokości, tak jak w TouchPanel. Procent jest przekazywany bez odwracania; fizyczna orientacja na krańcach zależy od instalacji i nie została sprawdzona na sprzęcie.
+
+## Osobne sensory pogodowe
+
+Oprócz encji pogody plik `wetherSensors.py` udostępnia siedem sensorów korzystających z tego samego połączenia i modelu danych:
+
+| Pomiar | Źródło | Jednostka |
+|---|---|---|
+| Temperatura | `air.temperature` | °C |
+| Prędkość wiatru | `air.wind` | m/s |
+| Oświetlenie ogólne | `light.low` | lx |
+| Oświetlenie północ / wschód / południe / zachód | `light.north/east/south/west` | klx |
+
+Jednostki światła potwierdzono na instalacji. `light.intensity` jest wartością wyliczaną i nie służy jako oświetlenie ogólne. Odczyty nie są przeskalowywane. Sensory kierunkowe zachowują klx jako zwykłe sensory liczbowe z ikoną światła, ponieważ klasa `illuminance` w HA dopuszcza tylko lx. Wszystkie siedem sensorów ma klasę stanu `measurement` do statystyk.
+
+Nowe unique ID to `{entry_id}_nexoweather_temperature`, `{entry_id}_nexoweather_wind_speed`, `{entry_id}_nexoweather_light` i `{entry_id}_nexoweather_light_north/east/south/west`. Nazwy zaczynają się od `NexoWeather`; entity ID nadaje HA i można je zmienić. Identyfikatory istniejącej encji pogody oraz pozostałych encji pozostają bez zmian.
+
+Snapshot początkowy i wiadomości na żywo aktualizują sensory. Brak odczytu oznacza stan nieznany, zero jest prawidłowym pomiarem. Po utracie połączenia pogoda i sensory stają się niedostępne. Nowe połączenie czeka na świeże dane, bez przywracania odczytów z poprzedniej sesji. Powstaje jeden zestaw siedmiu sensorów na skonfigurowaną kartę, również gdy stacja nie przesłała jeszcze danych.

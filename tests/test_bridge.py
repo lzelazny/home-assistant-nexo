@@ -109,6 +109,27 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.bridge.unregister_weather_listener(weather)
         self.assertFalse(self.bridge._command_listeners or self.bridge._weather_listeners)
 
+    async def test_weather_availability_requires_data_on_current_connection(self):
+        listener = Mock()
+        self.bridge.register_weather_listener(listener)
+        self.assertFalse(self.bridge.weather_available)
+        self.bridge.on_open(None)
+        self.assertFalse(self.bridge.weather_available)
+        self.bridge.on_message_initial_data({"resources": {}, "weather_station": {
+            "1": {"devices/0": {"air": {"temperature": 20}}}}})
+        self.assertTrue(self.bridge.weather_available)
+        self.bridge.on_close(None, None, "test")
+        self.assertFalse(self.bridge.weather_available)
+        self.bridge.on_open(None)
+        self.assertFalse(self.bridge.weather_available)
+        self.bridge.on_message_initial_data({"resources": {}})
+        self.assertFalse(self.bridge.weather_available)
+        self.bridge.on_message_set_weather({"data": {"devices/0": {"air": {"wind": 2}}}})
+        self.assertTrue(self.bridge.weather_available)
+        self.assertIsNone(self.bridge.get_weather_resources()[0].temperature_c)
+        await asyncio.sleep(0)
+        self.assertEqual(listener.call_count, 5)
+
     async def test_initial_weather_is_loaded_before_live_updates(self):
         listener = Mock()
         self.bridge.register_weather_listener(listener)

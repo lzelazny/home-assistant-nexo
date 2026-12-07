@@ -45,6 +45,7 @@ class NexoWeather:
     conditions: dict[str, Any] = field(default_factory=dict)
     temperature_c: float | None = None
     wind_ms: float | None = None
+    light_low: float | None = None
     light_intensity: float | None = None
     light_angle: float | None = None
     light_quadrants: dict[str, float] = field(default_factory=dict)
@@ -92,6 +93,9 @@ class NexoWeather:
             self.light_quadrants.update(_quadrants(value))
 
         light = _mapping(device.get("light"))
+        low = _number(light.get("low"))
+        if low is not None and low >= 0:
+            self.light_low = low
         intensity = _number(light.get("intensity"))
         if intensity is not None:
             self.light_intensity = intensity

@@ -67,6 +67,7 @@ class NexoBridge:
         self._watchdog_task = None
         self._stop_event = threading.Event()
         self._weather = NexoWeather()
+        self._weather_received = False
         self._weather_listeners = set()
         self._ext_commands = set()
         self._command_listeners = set()
@@ -91,6 +92,7 @@ class NexoBridge:
                 _LOGGER.error("WebSocket runtime error: %s", e)
 
             self.connected = False
+            self._notify_weather_listeners()
             if self._keep_running:
                 _LOGGER.warning(
                     "Nexo WS disconnected. Reconnecting in %s s...",
@@ -175,6 +177,7 @@ class NexoBridge:
     async def disconnect(self) -> None:
         """Stop reconnects, callbacks and background workers when an entry unloads."""
         self.connected = False
+        self._notify_weather_listeners()
         if self._watchdog_task is not None:
             self._watchdog_task.cancel()
             try:
@@ -218,6 +221,9 @@ class NexoBridge:
     def on_open(self, _web_socket) -> None:
         """Mark the connection open and refresh resource socket references."""
         self.connected = True
+        self._weather = NexoWeather()
+        self._weather_received = False
+        self._notify_weather_listeners()
         _LOGGER.info("Nexo integration started / reconnected")
         if self.initialized:
             self.refresh_resources()
@@ -262,6 +268,7 @@ class NexoBridge:
         snapshot = json_message.get("weather_station")
         if isinstance(snapshot, (dict, list)):
             self._weather = NexoWeather.from_snapshot(snapshot)
+            self._weather_received = True
             self._notify_weather_listeners()
         if not self.raw_data_model and json_message:
             self.raw_data_model = json_message
@@ -315,6 +322,11 @@ class NexoBridge:
             )
         )
 
+    @property
+    def weather_available(self) -> bool:
+        """Return whether weather has been received on the current connection."""
+        return self.connected and self._weather_received
+
     def get_weather_resources(self):
         """Return the local station model, including before its first update."""
         return [self._weather]
@@ -333,6 +345,7 @@ class NexoBridge:
         if not isinstance(data, dict):
             return
         self._weather.update_from_bridge(data)
+        self._weather_received = True
         self._notify_weather_listeners()
 
     def _notify_weather_listeners(self) -> None:
@@ -387,6 +400,7 @@ class NexoBridge:
     def on_close(self, _web_socket, _close_status_code, close_msg) -> None:
         """Mark the websocket disconnected and log its close reason."""
         self.connected = False
+        self._notify_weather_listeners()
         _LOGGER.warning("Nexo WebSocket closed: %s", close_msg)
 
     def add_resource(self, nexo_resource: dict) -> None:
