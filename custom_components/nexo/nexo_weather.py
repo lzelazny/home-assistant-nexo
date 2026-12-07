@@ -45,12 +45,27 @@ class NexoWeather:
     conditions: dict[str, Any] = field(default_factory=dict)
     temperature_c: float | None = None
     wind_ms: float | None = None
-    wind_rose: dict[str, float] = field(default_factory=dict)
-    wind_dir_deg: float | None = None
-    wind_dir_cardinal: str | None = None
+    light_low: float | None = None
     light_intensity: float | None = None
     light_angle: float | None = None
     light_quadrants: dict[str, float] = field(default_factory=dict)
+
+    @classmethod
+    def from_snapshot(cls, snapshot: dict | list) -> NexoWeather:
+        """Normalize initial weather from mobile or the first TouchPanel station."""
+        weather = cls()
+        if isinstance(snapshot, list):
+            # The integration exposes one station per bridge, as for live updates.
+            station = next((item for item in snapshot if isinstance(item, dict)), {})
+            weather.update_from_bridge({"devices/0": station})
+            return weather
+        entries = [item for item in snapshot.values() if isinstance(item, dict)]
+        # Mobile caches one entry per weather resource; each may carry a copy
+        # of devices/0. Apply the newest aggregate last.
+        entries.sort(key=lambda item: _number(item.get("sync_ts")) or 0)
+        for entry in entries:
+            weather.update_from_bridge(entry)
+        return weather
 
     def update_from_bridge(self, data: dict) -> None:
         """Read the data field of a set_weather message; ignore malformed values."""
@@ -72,26 +87,19 @@ class NexoWeather:
         if wind is not None and wind >= 0:
             self.wind_ms = wind
 
+        # Firmware mode 4 reports directional sunlight, not wind direction.
+        if data.get("mode") in (None, 4):
+            value = _mapping(_mapping(data.get("state")).get("value"))
+            self.light_quadrants.update(_quadrants(value))
+
         light = _mapping(device.get("light"))
+        low = _number(light.get("low"))
+        if low is not None and low >= 0:
+            self.light_low = low
         intensity = _number(light.get("intensity"))
         if intensity is not None:
             self.light_intensity = intensity
         angle = _number(light.get("angle"))
         if angle is not None:
             self.light_angle = angle
-        if quadrants := _quadrants(light):
-            self.light_quadrants = quadrants
-
-        rose = _mapping(data.get("state")).get("value")
-        if isinstance(rose, dict):
-            self.wind_rose = _quadrants(rose)
-            east = self.wind_rose.get("E", 0.0) - self.wind_rose.get("W", 0.0)
-            north = self.wind_rose.get("N", 0.0) - self.wind_rose.get("S", 0.0)
-            self.wind_dir_deg = None
-            self.wind_dir_cardinal = None
-            if east or north:
-                self.wind_dir_deg = math.degrees(math.atan2(east, north)) % 360
-                directions = ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
-                              "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
-                index = int(self.wind_dir_deg / 22.5 + 0.5) % len(directions)
-                self.wind_dir_cardinal = directions[index]
+        self.light_quadrants.update(_quadrants(light))

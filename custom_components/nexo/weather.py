@@ -18,20 +18,36 @@ if TYPE_CHECKING:
 
     from .nexoBridge import NexoBridge
 
-_PICTO_TO_CONDITION = {
-    "SUN": "sunny",
-    "MOON": "clear-night",
-    "CLOUD": "cloudy",
-    "CLOUD_SUN": "partlycloudy",
-    "CLOUD_MOON": "partlycloudy",
-    "CLOUD_RAIN": "rainy",
-    "CLOUD_SHOWERS": "rainy",
-    "CLOUD_SNOW": "snowy",
-    "CLOUD_THUNDER": "lightning",
-    "CLOUD_THUNDER_RAIN": "lightning-rainy",
-    "FOG": "fog",
-    "WIND": "windy",
-}
+def _condition(weather: NexoWeather) -> str | None:
+    """Interpret compound Nexo pictograms before falling back to aura flags."""
+    tokens = set((weather.pictogram or "").split("_"))
+    recognized = tokens & {
+        "SUN", "MOON", "CLOUD", "RAIN", "SHOWERS", "SNOW", "THUNDER", "FOG", "WIND"
+    }
+    if not recognized:
+        flags = weather.conditions
+        if flags.get("rain") in (True, 1):
+            return "snowy" if flags.get("frost") in (True, 1) else "rainy"
+        if flags.get("wind") in (True, 1):
+            return "windy"
+        if flags.get("sun") in (True, 1):
+            return "sunny"
+        if flags.get("twilight") in (True, 1):
+            return "clear-night"
+        return None
+    rain = bool(tokens & {"RAIN", "SHOWERS"})
+    # Ordered by severity: snow, thunder/rain, fog, wind, then sky conditions.
+    rules = (
+        ("SNOW" in tokens, "snowy"),
+        ("THUNDER" in tokens, "lightning-rainy" if rain else "lightning"),
+        (rain, "rainy"),
+        ("FOG" in tokens, "fog"),
+        ("WIND" in tokens, "windy-variant" if "CLOUD" in tokens else "windy"),
+        ("CLOUD" in tokens, "partlycloudy" if tokens & {"SUN", "MOON"} else "cloudy"),
+        ("SUN" in tokens, "sunny"),
+        ("MOON" in tokens, "clear-night"),
+    )
+    return next((condition for matches, condition in rules if matches), None)
 
 
 async def async_setup_entry(
@@ -48,6 +64,8 @@ class HANexoWeather(WeatherEntity):
     _attr_name = "Nexo weather"
     _attr_should_poll = False
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    # Nexwell weather card documentation specifies wind speed in m/s.
+    # https://nexwell.eu/karta-stacji-pogodowej/
     _attr_native_wind_speed_unit = UnitOfSpeed.METERS_PER_SECOND
 
     def __init__(self, bridge: NexoBridge, entry_id: str) -> None:
@@ -77,27 +95,19 @@ class HANexoWeather(WeatherEntity):
     @property
     def available(self) -> bool:
         weather = self._weather
-        return any((
+        return self._bridge.weather_available and any((
             weather.temperature_c is not None,
             weather.wind_ms is not None,
             weather.pictogram is not None,
             bool(weather.conditions),
+            weather.light_low is not None,
             weather.light_intensity is not None,
-            bool(weather.wind_rose),
+            bool(weather.light_quadrants),
         ))
 
     @property
     def condition(self) -> str | None:
-        weather = self._weather
-        if weather.pictogram in _PICTO_TO_CONDITION:
-            return _PICTO_TO_CONDITION[weather.pictogram]
-        if weather.conditions.get("rain") in (True, 1):
-            return "rainy"
-        if weather.conditions.get("wind") in (True, 1):
-            return "windy"
-        if weather.conditions.get("sun") in (True, 1):
-            return "sunny"
-        return None
+        return _condition(self._weather)
 
     @property
     def native_temperature(self) -> float | None:
@@ -109,14 +119,14 @@ class HANexoWeather(WeatherEntity):
 
     @property
     def wind_bearing(self) -> float | None:
-        return self._weather.wind_dir_deg
+        # The protocol provides directional sunlight, not wind bearing.
+        return None
 
     @property
     def extra_state_attributes(self) -> dict:
         weather = self._weather
         values = {
-            "wind_bearing_text": weather.wind_dir_cardinal,
-            "wind_rose": dict(weather.wind_rose) or None,
+            "light_low_lx": weather.light_low,
             "light_intensity": weather.light_intensity,
             "light_angle_deg": weather.light_angle,
             "light_quadrants": dict(weather.light_quadrants) or None,
