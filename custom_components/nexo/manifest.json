@@ -1,6 +1,9 @@
 {
   "domain": "nexo",
   "name": "nexo",
+  "categories": [
+    "hubs_protocols.building_automation"
+  ],
   "codeowners": [
     "@lzelazny"
   ],
