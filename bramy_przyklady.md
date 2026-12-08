@@ -104,6 +104,22 @@ hold_action:
 
 Karta wyświetla ikonę i stan czujnika bramy. Każde kliknięcie wyzwala impuls za pośrednictwem obecnej encji lock. Przytrzymanie otwiera szczegóły czujnika. Nie trzeba instalować dodatkowej karty z HACS.
 
+### Błąd `expected a mapping at 'target'. Got None`
+
+Ten błąd oznacza, że do akcji trafił pusty `target` zamiast mapy wskazującej encję. Sprawdź zapisany YAML karty: `target:` musi znajdować się **wewnątrz `tap_action`**, na tym samym poziomie wcięcia co `perform_action:`, a `entity_id:` o dwa odstępy głębiej. Nie pozostawiaj samego `target:` bez zawartości. Pole `entity:` na początku karty służy do wyświetlania czujnika i nie zastępuje celu akcji.
+
+Powyższy przykład jest kompletną konfiguracją **karty dashboardu**. Jeśli edytujesz tylko akcję kliknięcia, użyj zawartości `tap_action`, bez pozostałych pól karty. Sam komunikat błędu nie wskazuje, w którym miejscu zapisanej konfiguracji zgubiono cel.
+
+Do osobnego sprawdzenia w **Narzędzia deweloperskie → Akcje → tryb YAML** użyj innego, poniższego formatu:
+
+```yaml
+action: lock.unlock
+target:
+  entity_id: lock.brama_garaz
+```
+
+Uruchomienie tej akcji wysyła rzeczywisty impuls do bramy: zależnie od jej położenia i ruchu może ją uruchomić albo zatrzymać. W tym edytorze nie wklejaj całej karty ani klucza `tap_action`. Jeżeli błąd nadal występuje, sprawdź zapisany YAML wywołującej go karty, skryptu lub automatyzacji — każdy taki krok musi mieć własny poprawny cel.
+
 ## 3. Ręczna automatyzacja „Otwórz”
 
 Utwórz pustą automatyzację i w jej edytorze YAML wklej poniższy blok. Pusta lista `triggers` oznacza brak automatycznego uruchamiania. Użyj przycisku **Uruchom działania**.
