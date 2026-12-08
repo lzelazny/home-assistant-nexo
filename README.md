@@ -64,13 +64,23 @@ Requires **Home Assistant 2026.11.0 or newer** and a Nexwell Multimedia Card rea
 
 ### Marketplace / HACS (recommended)
 
-1. [Open Nexo in Marketplace / HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=lzelazny&repository=home-assistant-nexo&category=integration) and add the custom repository when prompted.
-2. Download the integration and restart Home Assistant if prompted.
-3. Open **Settings → Devices & services → Add integration → nexo** and enter the card's IP address and port (default: 8766).
+Nexo is available in the default **Marketplace / HACS catalog**. You do not need to add a custom repository. It remains a community integration installed through HACS, rather than a built-in Home Assistant Core integration.
 
-Until this repository is accepted into the public catalog, use the link above or add `https://github.com/lzelazny/home-assistant-nexo` as a custom repository with category **Integration**.
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=lzelazny&repository=home-assistant-nexo&category=integration)
 
-Future releases appear in Marketplace / HACS updates. Read the release notes, install the update, and restart Home Assistant when prompted.
+1. Open Marketplace / HACS and search for **Nexo**, or use the button above.
+2. Download the integration and restart Home Assistant.
+3. Open **Settings → Devices & services → Add integration → Nexo** and enter the card's IP address and port (default: **8766**).
+
+### Updates
+
+New GitHub releases are distributed through Marketplace / HACS. Read the release notes, install the update through HACS or its Home Assistant update entity, and restart Home Assistant. Updating Home Assistant Core alone does not update this integration.
+
+**Already installed through a custom repository?** If you used `lzelazny/home-assistant-nexo`, keep your existing installation. No reinstallation, reconfiguration or manual removal of the custom repository entry is required. Catalog inclusion does not change your configuration, entity IDs or automations. Future updates continue to come from the same repository; check each release's notes for any changes that require action.
+
+If you installed by copying files manually, download Nexo through Marketplace / HACS to let it manage future updates, then restart Home Assistant. Keep your existing Nexo configuration entry.
+
+For maintainers: merge changes, update `version` in `custom_components/nexo/manifest.json`, pass tests and validation, then publish a GitHub Release with a matching version tag and release notes. Each release does not require another catalog submission.
 
 ### Manual installation
 
