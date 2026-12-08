@@ -64,13 +64,22 @@ Requires **Home Assistant 2026.11.0 or newer** and a Nexwell Multimedia Card rea
 
 ### Marketplace / HACS (recommended)
 
-1. [Open Nexo in Marketplace / HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=lzelazny&repository=home-assistant-nexo&category=integration) and add the custom repository when prompted.
-2. Download the integration and restart Home Assistant if prompted.
-3. Open **Settings → Devices & services → Add integration → nexo** and enter the card's IP address and port (default: 8766).
+Nexo is available in the default **Marketplace / HACS catalog**. You do not need to add a custom repository. It remains a community integration installed through HACS, rather than a built-in Home Assistant Core integration.
 
-Until this repository is accepted into the public catalog, use the link above or add `https://github.com/lzelazny/home-assistant-nexo` as a custom repository with category **Integration**.
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=lzelazny&repository=home-assistant-nexo&category=integration)
 
-Future releases appear in Marketplace / HACS updates. Read the release notes, install the update, and restart Home Assistant when prompted.
+1. Open Marketplace / HACS and search for **Nexo**, or use the button above.
+2. Download the integration and restart Home Assistant.
+3. Open **Settings → Devices & services → Add integration → Nexo** and enter the card's IP address and port (default: **8766**).
+
+### Updates
+
+New GitHub releases are distributed through Marketplace / HACS. Read the release notes, install the update through HACS or its Home Assistant update entity, and restart Home Assistant. Updating Home Assistant Core alone does not update this integration.
+
+**Already installed through a custom repository?** If you used `lzelazny/home-assistant-nexo`, keep your existing installation. No reinstallation, reconfiguration or manual removal of the custom repository entry is required. Catalog inclusion does not change your configuration, entity IDs or automations. Future updates continue to come from the same repository; check each release's notes for any changes that require action.
+
+If you installed by copying files manually, download Nexo through Marketplace / HACS to let it manage future updates, then restart Home Assistant. Keep your existing Nexo configuration entry.
+
 
 ### Manual installation
 
@@ -100,20 +109,6 @@ To install the integration:
 This project is licensed under the [Apache 2.0 License](https://github.com/lzelazny/home-assistant-nexo/blob/main/LICENSE).
 
 
-## Blind slats (1.6.2)
-
-Blinds with `time_pulse > 0` gain tilt positioning on their existing cover entity. Resource IDs and existing height controls are unchanged. `blind_slope` reports the slat percentage directly (0–100); 255 or a missing value means unknown. A command does not optimistically change the reported position: the integration waits for a resource update. Ordinary blinds without a positive pulse time do not gain tilt controls.
-
-```yaml
-action: cover.set_cover_tilt_position
-target:
-  entity_id: cover.your_blind
-data:
-  tilt_position: 50
-```
-
-This sends `{"type":"resource","id":10226944,"cmd":{"blind_op":64,"blind_level":255,"blind_slope":50}}` for resource 10226944. Height is preserved. Use tilt positioning after height movement has stopped, as in TouchPanel. Percentages follow Nexo directly; the physical orientation at the endpoints depends on the installation and has not been verified on hardware.
-
 ## Individual weather sensors
 
 In addition to the weather entity, `nexo_weather_sensors.py` exposes seven sensors using the same connection and weather model:
@@ -128,7 +123,5 @@ In addition to the weather entity, `nexo_weather_sensors.py` exposes seven senso
 The light units were confirmed against the installation. `light.intensity` is a calculated quantity and is not used as general illuminance. Values are not rescaled. Directional sensors use generic measurement entities with a light icon to preserve klx; HA's illuminance device class accepts lx only. All seven support measurement statistics.
 
 New unique IDs are `{entry_id}_nexoweather_temperature`, `{entry_id}_nexoweather_wind_speed`, `{entry_id}_nexoweather_light`, and `{entry_id}_nexoweather_light_north/east/south/west`. Names start with `NexoWeather`; actual entity IDs are assigned by HA and can be renamed. Existing weather and other entity IDs are unchanged.
-
-Both initial snapshots and live messages update the sensors. Missing readings remain unknown, zero is a valid measurement, and connection loss makes the weather entity and sensors unavailable. A new connection waits for fresh weather; old readings are not reused. One set of seven sensors is created per configured bridge, including when a station has not reported yet.
 
 For step-by-step gate control examples (Polish), see [Bramy — przykłady](bramy_przyklady.md).
