@@ -123,3 +123,5 @@ In addition to the weather entity, `nexo_weather_sensors.py` exposes seven senso
 The light units were confirmed against the installation. `light.intensity` is a calculated quantity and is not used as general illuminance. Values are not rescaled. Directional sensors use generic measurement entities with a light icon to preserve klx; HA's illuminance device class accepts lx only. All seven support measurement statistics.
 
 New unique IDs are `{entry_id}_nexoweather_temperature`, `{entry_id}_nexoweather_wind_speed`, `{entry_id}_nexoweather_light`, and `{entry_id}_nexoweather_light_north/east/south/west`. Names start with `NexoWeather`; actual entity IDs are assigned by HA and can be renamed. Existing weather and other entity IDs are unchanged.
+
+For step-by-step gate control examples (Polish), see [Bramy — przykłady](bramy_przyklady.md).

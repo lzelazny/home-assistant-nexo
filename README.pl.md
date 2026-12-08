@@ -97,3 +97,5 @@ Oprócz encji pogody plik `nexo_weather_sensors.py` udostępnia siedem sensorów
 Jednostki światła potwierdzono na instalacji. `light.intensity` jest wartością wyliczaną i nie służy jako oświetlenie ogólne. Odczyty nie są przeskalowywane. Sensory kierunkowe zachowują klx jako zwykłe sensory liczbowe z ikoną światła, ponieważ klasa `illuminance` w HA dopuszcza tylko lx. Wszystkie siedem sensorów ma klasę stanu `measurement` do statystyk.
 
 Nowe unique ID to `{entry_id}_nexoweather_temperature`, `{entry_id}_nexoweather_wind_speed`, `{entry_id}_nexoweather_light` i `{entry_id}_nexoweather_light_north/east/south/west`. Nazwy zaczynają się od `NexoWeather`; entity ID nadaje HA i można je zmienić. Identyfikatory istniejącej encji pogody oraz pozostałych encji pozostają bez zmian.
+
+Przykłady konfiguracji bram i furtek sterowanych impulsem: [Bramy — przykłady](bramy_przyklady.md).
