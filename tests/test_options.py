@@ -13,7 +13,9 @@ def _load_flow():
     package.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components" / "nexo")]
     stubs = {package.__name__: package}
     for name in ("homeassistant", "homeassistant.config_entries", "homeassistant.core",
-                 "homeassistant.data_entry_flow", "homeassistant.exceptions", "voluptuous"):
+                 "homeassistant.data_entry_flow", "homeassistant.exceptions",
+                 "homeassistant.helpers", "homeassistant.helpers.config_validation",
+                 "voluptuous", "websocket"):
         stubs[name] = ModuleType(name)
 
     class Flow:
@@ -33,6 +35,8 @@ def _load_flow():
     stubs["homeassistant.core"].callback = lambda callback: callback
     stubs["homeassistant.data_entry_flow"].FlowResult = dict
     stubs["homeassistant.exceptions"].HomeAssistantError = Exception
+    stubs["homeassistant.helpers.config_validation"].multi_select = lambda options: options
+    stubs["homeassistant.helpers"].config_validation = stubs["homeassistant.helpers.config_validation"]
     stubs["voluptuous"].Schema = lambda data: data
     stubs["voluptuous"].Required = lambda key, **kwargs: key
     stubs["voluptuous"].Optional = lambda key, **kwargs: key
@@ -62,7 +66,7 @@ class OptionsTests(unittest.IsolatedAsyncioTestCase):
         flow = FLOW.ConfigFlow.async_get_options_flow(SimpleNamespace(options={}))
         menu = await flow.async_step_init()
         self.assertEqual(menu["type"], "menu")
-        self.assertEqual(menu["menu_options"], ["commands", "inspect_json"])
+        self.assertEqual(menu["menu_options"], ["commands", "inverted_blinds", "inspect_json"])
         result = await flow.async_step_commands()
         self.assertEqual(result["step_id"], "commands")
         self.assertIn("ext_commands", result["data_schema"])
@@ -109,3 +113,36 @@ class OptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["description_placeholders"]["inspector_url"],
                          "/nexo-inspector?config_entry=bridge-two")
         self.assertEqual(flow._entry.options, {"ext_commands": ["open"]})
+
+
+class InvertedBlindsOptionsTests(unittest.IsolatedAsyncioTestCase):
+    def make_flow(self, options, bridge=None):
+        entry = SimpleNamespace(entry_id="bridge", options=options)
+        flow = FLOW.ConfigFlow.async_get_options_flow(entry)
+        flow.hass = SimpleNamespace(data={"nexo": {"bridge": bridge}} if bridge else {})
+        return flow
+
+    async def test_saving_normalizes_ids_and_preserves_other_options(self):
+        flow = self.make_flow({"ext_commands": ["open"], "inverted_blinds": ["1"]})
+        result = await flow.async_step_inverted_blinds({"inverted_blinds": [9440512, "8391936", "9440512"]})
+        self.assertEqual(result["data"], {"ext_commands": ["open"], "inverted_blinds": ["8391936", "9440512"]})
+
+    async def test_clearing_the_selection_restores_all_blinds(self):
+        flow = self.make_flow({"inverted_blinds": ["1"]})
+        result = await flow.async_step_inverted_blinds({})
+        self.assertEqual(result["data"], {"inverted_blinds": []})
+
+    async def test_form_lists_bridge_blinds_and_keeps_unknown_saved_ids(self):
+        blinds = [SimpleNamespace(id=9440512, name="jadalnia"), SimpleNamespace(id=8391936, name="Biblioteka")]
+        bridge = SimpleNamespace(get_resources_by_type=lambda _type: blinds)
+        flow = self.make_flow({"inverted_blinds": ["9440512", "777"]}, bridge)
+        result = await flow.async_step_inverted_blinds()
+        self.assertEqual(result["step_id"], "inverted_blinds")
+        (choices,) = result["data_schema"].values()
+        self.assertEqual(choices, {"777": "777", "8391936": "Biblioteka (8391936)", "9440512": "jadalnia (9440512)"})
+
+    async def test_form_opens_while_the_bridge_is_not_loaded(self):
+        flow = self.make_flow({})
+        result = await flow.async_step_inverted_blinds()
+        (choices,) = result["data_schema"].values()
+        self.assertEqual(choices, {})

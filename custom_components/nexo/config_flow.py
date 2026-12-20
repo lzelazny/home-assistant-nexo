@@ -10,8 +10,10 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
 
-from .const import CONF_EXT_COMMANDS, DEFAULT_PORT, DOMAIN
+from .const import CONF_EXT_COMMANDS, CONF_INVERTED_BLINDS, DEFAULT_PORT, DOMAIN
+from .nexo_blind import NexoBlind
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -92,6 +94,17 @@ class InvalidAuth(HomeAssistantError):
     """Error to indicate there is invalid auth."""
 
 
+def _blind_choices(bridge, saved: list[str]) -> dict[str, str]:
+    """Offer the bridge's blinds, keeping saved ones the bridge has not reported."""
+    choices = {}
+    if bridge is not None:
+        for blind in bridge.get_resources_by_type(NexoBlind):
+            choices[str(blind.id)] = f"{blind.name} ({blind.id})"
+    for blind_id in saved:
+        choices.setdefault(blind_id, blind_id)
+    return dict(sorted(choices.items(), key=lambda item: item[1].casefold()))
+
+
 class NexoOptionsFlow(config_entries.OptionsFlow):
     """Allow manually configured commands when discovery is unavailable."""
 
@@ -101,7 +114,7 @@ class NexoOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, _user_input=None):
         """Choose command configuration or the latest JSON inspector."""
         return self.async_show_menu(
-            step_id="init", menu_options=["commands", "inspect_json"]
+            step_id="init", menu_options=["commands", "inverted_blinds", "inspect_json"]
         )
 
     async def async_step_inspect_json(self, user_input=None):
@@ -114,6 +127,26 @@ class NexoOptionsFlow(config_entries.OptionsFlow):
                 "inspector_url": f"/nexo-inspector?config_entry={self._entry.entry_id}"
             },
             last_step=True,
+        )
+
+    async def async_step_inverted_blinds(self, user_input=None):
+        """Choose blinds whose motor is wired the other way round; saving reloads."""
+        saved = [str(b) for b in self._entry.options.get(CONF_INVERTED_BLINDS, [])]
+        if user_input is not None:
+            inverted = sorted({str(b) for b in user_input.get(CONF_INVERTED_BLINDS, [])})
+            return self.async_create_entry(
+                title="", data={**self._entry.options, CONF_INVERTED_BLINDS: inverted}
+            )
+        bridge = self.hass.data.get(DOMAIN, {}).get(self._entry.entry_id)
+        return self.async_show_form(
+            step_id="inverted_blinds",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_INVERTED_BLINDS, default=saved): cv.multi_select(
+                        _blind_choices(bridge, saved)
+                    )
+                }
+            ),
         )
 
     async def async_step_commands(self, user_input=None):

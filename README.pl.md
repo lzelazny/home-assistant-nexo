@@ -99,3 +99,14 @@ Jednostki światła potwierdzono na instalacji. `light.intensity` jest wartości
 Nowe unique ID to `{entry_id}_nexoweather_temperature`, `{entry_id}_nexoweather_wind_speed`, `{entry_id}_nexoweather_light` i `{entry_id}_nexoweather_light_north/east/south/west`. Nazwy zaczynają się od `NexoWeather`; entity ID nadaje HA i można je zmienić. Identyfikatory istniejącej encji pogody oraz pozostałych encji pozostają bez zmian.
 
 Przykłady konfiguracji bram i furtek sterowanych impulsem: [Bramy — przykłady](bramy_przyklady.md).
+
+## Odwrócone rolety
+
+W części instalacji silnik rolety jest podłączony odwrotnie i wyjście „otwórz” w Nexo opuszcza roletę. W menu **Konfiguruj** integracji pozycja **Inverted blinds** pokazuje rolety z mostka; zaznacz te, które jeżdżą w złą stronę. Dla nich Home Assistant:
+
+- przy **Otwórz** wysyła zamknięcie, a przy **Zamknij** otwarcie (stop bez zmian),
+- pokazuje otwieranie zgłoszone przez moduł jako zamykanie i odwrotnie,
+- odbija pozycję raportowaną przez moduł (`100 - pozycja`); rolety bez informacji o pozycji (`blind_target` 255) nadal są pokazywane jako otwarte,
+- nie zmienia nachylenia lamel ani czasów ruchu modułu.
+
+Odwrócone rolety mają atrybut `inverted: true`. Zapisanie wyboru przeładowuje integrację; identyfikatory encji się nie zmieniają.

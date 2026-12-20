@@ -35,10 +35,18 @@
           "ext_commands": "External commands"
         }
       },
+      "inverted_blinds": {
+        "title": "Inverted blinds",
+        "description": "Select blinds whose motor is wired the other way round. Home Assistant swaps open and close for them, both in commands and in the reported movement, and mirrors a reported position. Slat tilt is not changed. Saving reloads the integration.",
+        "data": {
+          "inverted_blinds": "Blinds"
+        }
+      },
       "init": {
         "title": "Nexo",
         "menu_options": {
           "commands": "Commands",
+          "inverted_blinds": "Inverted blinds",
           "inspect_json": "Inspect JSON"
         }
       },

@@ -51,9 +51,9 @@ def _load_cover():
 COVER, BLIND = _load_cover()
 
 
-def _entity(**state):
+def _entity(inverted=False, **state):
     blind = BLIND.NexoBlind(None, id=1, name="Rol", state=state, time_up=12, time_down=55)
-    entity = COVER.HANexoBlind(blind)
+    entity = COVER.HANexoBlind(blind, inverted=inverted)
     entity.hass = object()
     entity.async_write_ha_state = Mock()
     return entity
@@ -214,6 +214,90 @@ class BlindTiltTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(json.loads(blind._async_send.call_args.args[0])["cmd"],
                                  {"blind_op": operation})
             self.assertEqual(blind.state["blind_slope"], 35)
+
+
+class InvertedBlindTests(unittest.IsolatedAsyncioTestCase):
+    def make_entity(self, inverted=True, **state):
+        state = {"blind_op": 0, "blind_level": 0, "blind_target": 255, "blind_slope": 255, **state}
+        blind = BLIND.NexoBlind(None, id=9440512, name="jadalnia", state=state,
+                                time_up=7, time_down=9, time_pulse=1)
+        blind._async_send = AsyncMock()
+        return COVER.HANexoBlind(blind, inverted=inverted), blind
+
+    def sent(self, blind):
+        return json.loads(blind._async_send.call_args.args[0])["cmd"]
+
+    async def test_commands_are_swapped(self):
+        entity, blind = self.make_entity()
+        await entity.async_open_cover()
+        self.assertEqual(self.sent(blind), {"blind_op": 1})
+        await entity.async_close_cover()
+        self.assertEqual(self.sent(blind), {"blind_op": 2})
+        await entity.async_stop_cover()
+        self.assertEqual(self.sent(blind), {"blind_op": 0})
+
+    async def test_set_position_is_mirrored(self):
+        entity, blind = self.make_entity()
+        await entity.async_set_cover_position(position=25)
+        self.assertEqual(self.sent(blind), {"blind_op": 64, "blind_level": 25, "blind_slope": 255})
+
+    async def test_tilt_command_is_not_inverted(self):
+        entity, blind = self.make_entity()
+        await entity.async_set_cover_tilt_position(tilt_position=30)
+        self.assertEqual(self.sent(blind), {"blind_op": 64, "blind_level": 255, "blind_slope": 30})
+
+    def test_reported_movement_is_swapped(self):
+        entity, _ = self.make_entity(blind_op=1)
+        self.assertTrue(entity.is_opening)
+        self.assertFalse(entity.is_closing)
+        entity, _ = self.make_entity(blind_op=2)
+        self.assertTrue(entity.is_closing)
+        self.assertFalse(entity.is_opening)
+
+    def test_blind_without_position_still_shows_open(self):
+        entity, _ = self.make_entity()
+        self.assertTrue(entity.assumed_state)
+        self.assertEqual(entity.current_cover_position, 100)
+        self.assertFalse(entity.is_closed)
+
+    def test_reported_position_is_mirrored(self):
+        entity, _ = self.make_entity(blind_level=75, blind_target=0)
+        self.assertEqual(entity.current_cover_position, 75)
+        self.assertFalse(entity.is_closed)
+        entity, _ = self.make_entity(blind_level=0, blind_target=0)
+        self.assertEqual(entity.current_cover_position, 0)
+        self.assertTrue(entity.is_closed)
+
+    def test_auto_stop_uses_the_module_run_time_of_the_raw_operation(self):
+        timers = []
+        with patch.object(COVER, "async_call_later", lambda _h, delay, _a: timers.append(delay) or (lambda: None)):
+            entity, _ = self.make_entity(blind_op=1)
+            entity.hass = object()
+            entity.async_write_ha_state = Mock()
+            entity._handle_update()
+        self.assertEqual(timers, [11])
+
+    def test_attribute_marks_inverted_blinds_only(self):
+        self.assertEqual(self.make_entity()[0].extra_state_attributes, {"inverted": True})
+        self.assertIsNone(self.make_entity(inverted=False)[0].extra_state_attributes)
+
+    async def test_default_blind_is_unchanged(self):
+        entity, blind = self.make_entity(inverted=False, blind_op=1)
+        self.assertTrue(entity.is_closing)
+        await entity.async_open_cover()
+        self.assertEqual(self.sent(blind), {"blind_op": 2})
+
+
+class SetupEntryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_only_selected_blinds_are_inverted(self):
+        state = {"blind_op": 0, "blind_level": 0, "blind_target": 255, "blind_slope": 255}
+        blinds = [BLIND.NexoBlind(None, id=i, name=str(i), state=dict(state)) for i in (1, 2)]
+        bridge = SimpleNamespace(get_resources_by_type=lambda _type: blinds)
+        hass = SimpleNamespace(data={"nexo": {"entry": bridge}})
+        entry = SimpleNamespace(entry_id="entry", options={"inverted_blinds": ["2"]})
+        added = []
+        await COVER.async_setup_entry(hass, entry, lambda entities: added.extend(entities))
+        self.assertEqual([entity._inverted for entity in added], [False, True])
 
 
 if __name__ == "__main__":

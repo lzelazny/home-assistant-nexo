@@ -125,3 +125,14 @@ The light units were confirmed against the installation. `light.intensity` is a 
 New unique IDs are `{entry_id}_nexoweather_temperature`, `{entry_id}_nexoweather_wind_speed`, `{entry_id}_nexoweather_light`, and `{entry_id}_nexoweather_light_north/east/south/west`. Names start with `NexoWeather`; actual entity IDs are assigned by HA and can be renamed. Existing weather and other entity IDs are unchanged.
 
 For step-by-step gate control examples (Polish), see [Bramy — przykłady](bramy_przyklady.md).
+
+## Inverted blinds
+
+Some installations have a blind motor wired the other way round, so the Nexo "open" output lowers the blind. In the integration's **Configure** menu, **Inverted blinds** lists the bridge's blinds; select the ones that move the wrong way. For them Home Assistant:
+
+- sends close for **Open** and open for **Close** (stop is unchanged),
+- reports the module's opening as closing and the other way round,
+- mirrors a position the module reports (`100 - position`); blinds without position feedback (`blind_target` 255) keep showing open,
+- leaves slat tilt and the module's run times unchanged.
+
+Inverted blinds get the `inverted: true` attribute. Saving the selection reloads the integration; entity IDs do not change.

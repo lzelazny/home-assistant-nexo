@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- "Inverted blinds" options step for blinds whose motor is wired the other way round. For the selected blinds, open and close are swapped in commands and in the reported movement, and a reported position is mirrored; blinds without position feedback keep their current display, slat tilt is unchanged, and entity IDs do not change.
 - Seven push-updated weather sensors: temperature (°C), wind speed (m/s), general illuminance (lx from `light.low`), and north/east/south/west illuminance (klx). New unique IDs use `{entry_id}_nexoweather_{measurement}`; existing entity IDs remain unchanged.
 - Weather sensors use the measurement state class. Directional sensors retain klx as generic numeric sensors because HA's illuminance class only accepts lx.
 

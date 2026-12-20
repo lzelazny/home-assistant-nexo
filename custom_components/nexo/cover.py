@@ -15,7 +15,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 
-from .const import DOMAIN
+from .const import CONF_INVERTED_BLINDS, DOMAIN
 from .nexo import HANexo
 from .nexo_blind import NexoBlind
 from .nexoBridge import NexoBridge
@@ -30,18 +30,26 @@ async def async_setup_entry(
 ) -> None:
     """Set up."""
     nexo: NexoBridge = hass.data[DOMAIN][entry.entry_id]
+    inverted = {str(blind_id) for blind_id in entry.options.get(CONF_INVERTED_BLINDS, [])}
     async_add_entities(
-        HANexoBlind(blind) for blind in nexo.get_resources_by_type(NexoBlind)
+        HANexoBlind(blind, inverted=str(blind.id) in inverted)
+        for blind in nexo.get_resources_by_type(NexoBlind)
     )
 
 
 class HANexoBlind(HANexo, CoverEntity):
     """Home Assistant Nexo Blind."""
 
-    def __init__(self, nexo_blind) -> None:
-        """Initialize the Nexo blind."""
+    def __init__(self, nexo_blind, inverted: bool = False) -> None:
+        """Initialize the Nexo blind.
+
+        inverted swaps the directions for a motor wired the other way round: open and
+        close are exchanged in commands and in the reported movement, and a reported
+        position is mirrored. Slat tilt is not changed.
+        """
         super().__init__(nexo_resource=nexo_blind)
         self._nexo_blind: NexoBlind = nexo_blind
+        self._inverted = inverted
         self._cancel_auto_stop_timer: CALLBACK_TYPE | None = None
         self._attr_supported_features = (
             CoverEntityFeature.CLOSE
@@ -98,32 +106,57 @@ class HANexoBlind(HANexo, CoverEntity):
         return CoverDeviceClass.BLIND
 
     @property
+    def extra_state_attributes(self) -> dict | None:
+        """Show that the directions of this blind are swapped."""
+        return {"inverted": True} if self._inverted else None
+
+    @property
+    def _mirror_position(self) -> bool:
+        # Without position feedback the module always reports level 0, which the
+        # entity shows as open; mirroring it would show the blind as always closed.
+        return self._inverted and self._nexo_blind.has_position
+
+    @property
     def current_cover_position(self):
         """Return the current position of the cover."""
+        if self._mirror_position:
+            return 100 - self._nexo_blind.open_percentage
         return self._nexo_blind.open_percentage
 
     @property
     def is_closed(self) -> bool | None:
         """Return if the cover is closed or not."""
+        if self._mirror_position:
+            return self._nexo_blind.is_opened
         return self._nexo_blind.is_closed
 
     @property
     def is_closing(self) -> bool | None:
-        """Return if the cover is closed or not."""
+        """Return if the cover is closing or not."""
+        if self._inverted:
+            return self._nexo_blind.is_opening
         return self._nexo_blind.is_closing
 
     @property
     def is_opening(self) -> bool | None:
-        """Return if the cover is closed or not."""
+        """Return if the cover is opening or not."""
+        if self._inverted:
+            return self._nexo_blind.is_closing
         return self._nexo_blind.is_opening
 
     async def async_open_cover(self, **kwargs):
         """Open the cover."""
-        await self._nexo_blind.async_open()
+        if self._inverted:
+            await self._nexo_blind.async_close()
+        else:
+            await self._nexo_blind.async_open()
 
     async def async_close_cover(self, **kwargs):
         """Close cover."""
-        await self._nexo_blind.async_close()
+        if self._inverted:
+            await self._nexo_blind.async_open()
+        else:
+            await self._nexo_blind.async_close()
 
     async def async_stop_cover(self, **kwargs):
         """Stop the cover."""
@@ -131,7 +164,10 @@ class HANexoBlind(HANexo, CoverEntity):
 
     async def async_set_cover_position(self, **kwargs):
         """Move the cover to a specific position."""
-        await self._nexo_blind.async_set_level(kwargs["position"])
+        position = kwargs["position"]
+        if self._inverted:
+            position = 100 - position
+        await self._nexo_blind.async_set_level(position)
 
     @property
     def current_cover_tilt_position(self) -> int | None:
